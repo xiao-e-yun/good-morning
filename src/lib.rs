@@ -26,13 +26,6 @@ impl GoodMorning {
         this
     }
 
-    fn get_templates(&self, flags: TemplateFlags) -> Vec<&Template> {
-        self.templates
-            .iter()
-            .filter(|template| template.flags() & flags != 0)
-            .collect()
-    }
-
     fn get_flags(&self, args: &HashMap<String, String>) -> TemplateFlags {
         self.table
             .get_flags(args.keys().map(|k| k.as_str()).collect())
@@ -41,13 +34,20 @@ impl GoodMorning {
     fn choose_template<'a>(&self, templates: &Vec<&'a Template>) -> &'a Template {
         templates
             .choose_weighted(&mut rand::rng(), |template| {
-                (template.flags.count_ones()).pow(2)
+                (template.flags.count_ones()).pow(2) * 10 + 1 // To avoid zero weight
             })
             .expect("No template found matching the given flags")
     }
 
     pub fn execute(&self, args: &HashMap<String, String>) -> String {
-        let templates = self.get_templates(self.get_flags(args));
+        let flags = self.get_flags(args);
+        let templates = self.templates
+            .iter()
+            .filter(|template| {
+                let masks = template.flags();
+                masks == 0 || flags & masks == masks
+            })
+            .collect();
 
         let template = self.choose_template(&templates);
         template.content(args)
@@ -58,12 +58,23 @@ impl GoodMorning {
         args: &HashMap<String, String>,
         required: Vec<String>,
     ) -> String {
-        let mut templates = self.get_templates(self.get_flags(args));
-
-        let required_flags = self
+        let flags = self.get_flags(args);
+        let required_masks = self
             .table
             .get_flags(required.iter().map(|s| s.as_str()).collect());
-        templates.retain(|template| (template.flags() & required_flags) == required_flags);
+
+        let templates: Vec<&Template> = self.templates
+            .iter()
+            .filter(|template| {
+                let masks = template.flags();
+                println!("Template: {}", template.to_string());
+                println!("  Flags:          {:b}", flags);
+                println!("  Masks:          {:b}", masks);
+                println!("  Required Masks: {:b}", required_masks);
+                masks & required_masks == required_masks && flags & masks == masks
+            })
+            .collect();
+        println!("Found {} templates matching required flags", templates.len());
 
         let template = self.choose_template(&templates);
         template.content(args)
@@ -84,7 +95,6 @@ mod test {
     fn test_execute() {
         let good_morning = setup_hearts_echo();
         let args = HashMap::from([("name".to_string(), "World".to_string())]);
-        println!("Running {:?}", good_morning);
         let result = good_morning.execute(&args);
         assert_eq!(result, "Hello, World!");
     }
