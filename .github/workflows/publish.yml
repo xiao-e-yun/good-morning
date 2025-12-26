@@ -7,6 +7,7 @@ name: Publish
 
 permissions:
   id-token: write
+  contents: write
 
 jobs:
   publish:
@@ -32,3 +33,20 @@ jobs:
           cargo publish \
             --allow-dirty \
             --no-verify \
+
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set node
+        uses: actions/setup-node@v4
+        with:
+          registry-url: https://registry.npmjs.org/
+          node-version: lts/*
+
+      - run: npx changelogithub
+        env:
+          GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
