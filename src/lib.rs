@@ -5,7 +5,7 @@ use rand::seq::IndexedRandom;
 use template::{Template, TemplateFlags, TemplateFlagsTable};
 
 mod loader;
-mod template;
+pub mod template;
 
 pub mod modifier;
 
