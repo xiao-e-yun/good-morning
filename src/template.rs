@@ -47,6 +47,27 @@ impl Template {
     }
 }
 
+impl ToString for Template {
+    fn to_string(&self) -> String {
+        self.nodes.iter().map(|node|{
+            match node {
+                TemplateNode::Text(text) => text.replace("{", "\\{"),
+                TemplateNode::Variable {
+                    name,
+                    modifier,
+                } => {
+                    let variable = match modifier {
+                        Some(modifier) => format!("{}: {}", name, modifier.name()),
+                        None => name.clone(),
+                    };
+
+                    format!("{{ {} }}", variable)
+                }
+            }
+        }).collect()
+    }
+}
+
 #[derive(Debug, Clone)]
 pub enum TemplateNode {
     Text(String),
@@ -103,6 +124,8 @@ impl TemplateFlagsTable {
 
 #[cfg(test)]
 mod test {
+    use crate::modifier::UppercaseModifier;
+
     use super::*;
 
     #[test]
@@ -123,5 +146,31 @@ mod test {
 
         let content = template.content(&args);
         assert_eq!(content, "Hello, World!");
+    }
+
+    #[test]
+    fn test_template_to_string() {
+        let nodes = vec![
+            TemplateNode::Text("{Hello}, ".to_string()),
+            TemplateNode::Variable {
+                name: "name".to_string(),
+                modifier: None,
+            },
+            TemplateNode::Text("!".to_string()),
+        ];
+        let template = Template::new(0, nodes);
+        assert_eq!(template.to_string(), "\\{Hello}, { name }!");
+
+        // with modifier
+        let nodes = vec![
+            TemplateNode::Text("Hello, ".to_string()),
+            TemplateNode::Variable {
+                name: "name".to_string(),
+                modifier: Some(Arc::new(Box::new(UppercaseModifier))),
+            },
+            TemplateNode::Text("!".to_string()),
+        ];
+        let template = Template::new(0, nodes);
+        assert_eq!(template.to_string(), "Hello, { name: uppercase }!");
     }
 }
