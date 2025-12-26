@@ -11,3 +11,4 @@ categories = ["text-processing"]
 
 [dependencies]
 rand = "0.9"
+thiserror = "1.0"

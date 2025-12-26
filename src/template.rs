@@ -1,6 +1,8 @@
+use std::fmt::Display;
 use std::{collections::HashMap, sync::Arc};
 
 use crate::modifier::Modifier;
+use crate::error::{GoodMorningError, Result};
 
 pub type TemplateFlags = u64;
 
@@ -23,48 +25,50 @@ impl Template {
         &self.nodes
     }
 
-    pub fn content(&self, args: &HashMap<String, String>) -> String {
+    pub fn content(&self, args: &HashMap<String, String>) -> Result<String> {
         self.nodes.iter().map(|node|{
             match node {
-                TemplateNode::Text(text) => text.clone(),
+                TemplateNode::Text(text) => Ok(text.clone()),
                 TemplateNode::Variable {
                     name,
                     modifier,
                 } => {
-                    let mut value = match args.get(name.as_str()) {
-                        Some(v) => v.clone(),
-                        None => panic!("Variable '{}' not found in arguments", name),
-                    };
+                    let mut value = args.get(name.as_str())
+                        .cloned()
+                        .ok_or_else(|| GoodMorningError::VariableNotFound { name: name.clone() })?;
 
                     if let Some(modifier) = modifier.as_ref() {
                         value = modifier.modify(&value);
                     };
 
-                    value
+                    Ok(value)
                 }
             }
         }).collect()
     }
 }
 
-impl ToString for Template {
-    fn to_string(&self) -> String {
-        self.nodes.iter().map(|node|{
+impl Display for Template {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        for node in &self.nodes {
             match node {
-                TemplateNode::Text(text) => text.replace("{", "\\{"),
-                TemplateNode::Variable {
-                    name,
-                    modifier,
-                } => {
-                    let variable = match modifier {
-                        Some(modifier) => format!("{}: {}", name, modifier.name()),
-                        None => name.clone(),
-                    };
-
-                    format!("{{ {} }}", variable)
+                TemplateNode::Text(text) => {
+                    let escaped = text.replace("{", "\\{");
+                    write!(f, "{}", escaped)?;
+                }
+                TemplateNode::Variable { name, modifier } => {
+                    match modifier {
+                        Some(modifier) => {
+                            write!(f, "{{ {}: {} }}", name, modifier.name())?;
+                        }
+                        None => {
+                            write!(f, "{{ {} }}", name)?;
+                        }
+                    }
                 }
             }
-        }).collect()
+        }
+        Ok(())
     }
 }
 
@@ -91,16 +95,21 @@ impl TemplateFlagsTable {
         self.flags.len()
     }
 
-    pub fn push(&mut self, flag: String) {
+    pub fn is_empty(&self) -> bool {
+        self.flags.is_empty()
+    }
+
+    pub fn push(&mut self, flag: String) -> Result<()> {
         if self.flags.contains(&flag) {
-            return;
+            return Ok(());
         }
 
         if TemplateFlags::MAX >> self.flags.len() as TemplateFlags == 0 {
-            panic!("Cannot add more than flags");
+            return Err(GoodMorningError::TooManyFlags);
         }
 
         self.flags.push(flag);
+        Ok(())
     }
 
     pub fn get_flags(&self, masks: Vec<&str>) -> TemplateFlags {
@@ -149,7 +158,7 @@ mod test {
             ("name".to_string(), "World".to_string()),
         ]);
 
-        let content = template.content(&args);
+        let content = template.content(&args).unwrap();
         assert_eq!(content, "Hello, World!");
     }
 
@@ -177,5 +186,22 @@ mod test {
         ];
         let template = Template::new(0, nodes);
         assert_eq!(template.to_string(), "Hello, { name: uppercase }!");
+    }
+
+    #[test]
+    fn test_template_variable_not_found() {
+        let nodes = vec![
+            TemplateNode::Text("Hello, ".to_string()),
+            TemplateNode::Variable {
+                name: "name".to_string(),
+                modifier: None,
+            },
+            TemplateNode::Text("!".to_string()),
+        ];
+        let template = Template::new(0, nodes);
+
+        let args = HashMap::new();
+        let result = template.content(&args);
+        assert!(matches!(result, Err(GoodMorningError::VariableNotFound { name }) if name == "name"));
     }
 }

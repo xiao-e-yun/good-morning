@@ -4,10 +4,13 @@ use modifier::Modifier;
 use rand::seq::IndexedRandom;
 use template::{Template, TemplateFlags, TemplateFlagsTable};
 
+pub mod error;
 mod loader;
 pub mod template;
 
 pub mod modifier;
+
+pub use error::{GoodMorningError, Result};
 
 #[derive(Debug, Clone, Default)]
 pub struct GoodMorning {
@@ -39,7 +42,7 @@ impl GoodMorning {
             .expect("No template found matching the given flags")
     }
 
-    pub fn execute(&self, args: &HashMap<String, String>) -> String {
+    pub fn execute(&self, args: &HashMap<String, String>) -> Result<String> {
         let flags = self.get_flags(args);
         let templates = self.templates
             .iter()
@@ -57,7 +60,7 @@ impl GoodMorning {
         &self,
         args: &HashMap<String, String>,
         required: Vec<String>,
-    ) -> String {
+    ) -> Result<String> {
         let flags = self.get_flags(args);
         let required_masks = self
             .table
@@ -67,7 +70,7 @@ impl GoodMorning {
             .iter()
             .filter(|template| {
                 let masks = template.flags();
-                println!("Template: {}", template.to_string());
+                println!("Template: {}", template);
                 println!("  Flags:          {:b}", flags);
                 println!("  Masks:          {:b}", masks);
                 println!("  Required Masks: {:b}", required_masks);
@@ -87,7 +90,7 @@ mod test {
 
     fn setup_hearts_echo() -> GoodMorning {
         let mut good_morning = GoodMorning::new();
-        good_morning.load_template("Hello, {name}!");
+        good_morning.load_template("Hello, {name}!").unwrap();
         good_morning
     }
 
@@ -95,7 +98,7 @@ mod test {
     fn test_execute() {
         let good_morning = setup_hearts_echo();
         let args = HashMap::from([("name".to_string(), "World".to_string())]);
-        let result = good_morning.execute(&args);
+        let result = good_morning.execute(&args).unwrap();
         assert_eq!(result, "Hello, World!");
     }
 
@@ -103,7 +106,7 @@ mod test {
     fn test_execute_with_required() {
         let good_morning = setup_hearts_echo();
         let args = HashMap::from([("name".to_string(), "Alice".to_string())]);
-        let result = good_morning.execute_with_required(&args, vec![]);
+        let result = good_morning.execute_with_required(&args, vec![]).unwrap();
         assert_eq!(result, "Hello, Alice!");
     }
 }

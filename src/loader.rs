@@ -4,18 +4,20 @@ use crate::{
     GoodMorning,
     modifier::Modifier,
     template::{Template, TemplateNode},
+    error::{GoodMorningError, Result},
 };
 
 impl GoodMorning {
-    pub fn load_templates_from_file<P>(&mut self, path: P)
+    pub fn load_templates_from_file<P>(&mut self, path: P) -> Result<()>
     where
         P: AsRef<Path>,
     {
-        let content = fs::read_to_string(path).expect("Failed to read template file");
-        self.load_templates(&content);
+        let content = fs::read_to_string(path)?;
+        self.load_templates(&content)?;
+        Ok(())
     }
 
-    pub fn load_templates(&mut self, templates: &str) {
+    pub fn load_templates(&mut self, templates: &str) -> Result<()> {
         for line in templates.lines() {
             let template = line.trim();
 
@@ -24,12 +26,13 @@ impl GoodMorning {
             }
 
             if !template.is_empty() {
-                self.load_template(template);
+                self.load_template(template)?;
             }
         }
+        Ok(())
     }
 
-    pub fn load_template(&mut self, template: &str) {
+    pub fn load_template(&mut self, template: &str) -> Result<()> {
         let mut ast = Vec::new();
 
         let mut chars = template.chars().peekable();
@@ -41,7 +44,7 @@ impl GoodMorning {
             if escaped {
                 c = match chars.next() {
                     Some(nc) => nc,
-                    None => panic!("Invalid escape sequence at end of template"),
+                    None => return Err(GoodMorningError::InvalidEscapeSequence),
                 };
             }
 
@@ -55,14 +58,14 @@ impl GoodMorning {
                 // parse variable
                 let name = get_variable(&mut chars);
                 if name.is_empty() {
-                    panic!("Invalid variable name in template");
+                    return Err(GoodMorningError::InvalidVariableName);
                 }
-                self.table.push(name.clone());
+                self.table.push(name.clone())?;
 
                 // parse modifier
                 let mut modifier = None;
                 if chars.next_if_eq(&':').is_some() {
-                    modifier = Some(self.get_modifier(&mut chars));
+                    modifier = Some(self.get_modifier(&mut chars)?);
                 }
 
                 // add variable node
@@ -71,8 +74,8 @@ impl GoodMorning {
                 // ensure variable is closed
                 match chars.next() {
                     Some('}') => {}
-                    Some(c) => panic!("Expected closing '}}' for variable, found '{}'", c),
-                    None => panic!("Expected closing '}}' for variable, found end of template"),
+                    Some(c) => return Err(GoodMorningError::UnclosedVariable { found: c.to_string() }),
+                    None => return Err(GoodMorningError::UnclosedVariableEof),
                 }
 
                 continue;
@@ -95,15 +98,15 @@ impl GoodMorning {
                 })
                 .collect(),
         );
-        self.templates.push(Template::new(flags, ast))
+        self.templates.push(Template::new(flags, ast));
+        Ok(())
     }
 
-    fn get_modifier(&self, chars: &mut Peekable<Chars>) -> Arc<Box<dyn Modifier>> {
+    fn get_modifier(&self, chars: &mut Peekable<Chars>) -> Result<Arc<Box<dyn Modifier>>> {
         let modifier = get_variable(chars);
-        match self.modifiers.get(modifier.as_str()) {
-            Some(modifier) => Arc::clone(modifier),
-            None => panic!("Unknown modifier: {}", modifier),
-        }
+        self.modifiers.get(modifier.as_str())
+            .cloned()
+            .ok_or(GoodMorningError::UnknownModifier { name: modifier })
     }
 }
 
@@ -129,7 +132,7 @@ mod test {
     #[test]
     fn test_load_template_simple() {
         let mut hearts_echo = GoodMorning::new();
-        hearts_echo.load_template("Hello, {name}!");
+        hearts_echo.load_template("Hello, {name}!").unwrap();
         assert_eq!(hearts_echo.templates.len(), 1);
         let template = &hearts_echo.templates[0];
         assert_eq!(template.nodes().len(), 3);
@@ -139,7 +142,7 @@ mod test {
     fn test_load_template_with_modifier() {
         let mut hearts_echo = GoodMorning::new();
         hearts_echo.register_static_modifiers(&[&UppercaseModifier, &LowercaseModifier]);
-        hearts_echo.load_template("Hello, {name:uppercase}!");
+        hearts_echo.load_template("Hello, {name:uppercase}!").unwrap();
         assert_eq!(hearts_echo.templates.len(), 1);
         let template = &hearts_echo.templates[0];
         assert_eq!(template.nodes().len(), 3);
@@ -148,7 +151,7 @@ mod test {
     #[test]
     fn test_load_template_with_escape() {
         let mut hearts_echo = GoodMorning::new();
-        hearts_echo.load_template("Hello, \\{name}!");
+        hearts_echo.load_template("Hello, \\{name}!").unwrap();
         assert_eq!(hearts_echo.templates.len(), 1);
         let template = &hearts_echo.templates[0];
         assert_eq!(template.nodes().len(), 1);
@@ -163,7 +166,7 @@ mod test {
     #[test]
     fn test_load_template_with_multiple_variables() {
         let mut hearts_echo = GoodMorning::new();
-        hearts_echo.load_template("Hello, {first_name} {2name} {ThirdName}!");
+        hearts_echo.load_template("Hello, {first_name} {2name} {ThirdName}!").unwrap();
         assert_eq!(hearts_echo.templates.len(), 1);
         let template = &hearts_echo.templates[0];
         assert_eq!(template.nodes().len(), 7);
@@ -172,30 +175,30 @@ mod test {
     #[test]
     fn test_load_template_with_whitespace() {
         let mut hearts_echo = GoodMorning::new();
-        hearts_echo.load_template("Hello, {   name   :   lowercase   }!");
+        hearts_echo.load_template("Hello, {   name   :   lowercase   }!").unwrap();
         assert_eq!(hearts_echo.templates.len(), 1);
         let template = &hearts_echo.templates[0];
         assert_eq!(template.nodes().len(), 3);
     }
 
     #[test]
-    #[should_panic(expected = "Invalid variable name in template")]
     fn test_load_template_with_invalid_variable() {
         let mut hearts_echo = GoodMorning::new();
-        hearts_echo.load_template("Hello, {}!");
+        let result = hearts_echo.load_template("Hello, {}!");
+        assert!(matches!(result, Err(GoodMorningError::InvalidVariableName)));
     }
 
     #[test]
-    #[should_panic(expected = "Unknown modifier: unknownmod")]
     fn test_load_template_with_unknown_modifier() {
         let mut hearts_echo = GoodMorning::new();
-        hearts_echo.load_template("Hello, {name:unknownmod}!");
+        let result = hearts_echo.load_template("Hello, {name:unknownmod}!");
+        assert!(matches!(result, Err(GoodMorningError::UnknownModifier { name }) if name == "unknownmod"));
     }
 
     #[test]
-    #[should_panic(expected = "Expected closing '}' for variable, found end of template")]
     fn test_load_template_unclosed_variable() {
         let mut hearts_echo = GoodMorning::new();
-        hearts_echo.load_template("Hello, {name ");
+        let result = hearts_echo.load_template("Hello, {name ");
+        assert!(matches!(result, Err(GoodMorningError::UnclosedVariableEof)));
     }
 }
