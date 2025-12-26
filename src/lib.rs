@@ -70,10 +70,6 @@ impl GoodMorning {
             .iter()
             .filter(|template| {
                 let masks = template.flags();
-                println!("Template: {}", template);
-                println!("  Flags:          {:b}", flags);
-                println!("  Masks:          {:b}", masks);
-                println!("  Required Masks: {:b}", required_masks);
                 masks & required_masks == required_masks && flags & masks == masks
             })
             .collect();
