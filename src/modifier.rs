@@ -1,6 +1,6 @@
 use std::{fmt::Debug, sync::Arc};
 
-use crate::HeartsEcho;
+use crate::GoodMorning;
 
 pub trait Modifier: 'static + Send + Sync {
     fn name(&self) -> &'static str;
@@ -22,7 +22,7 @@ impl Modifier for &'static dyn Modifier {
     }
 }
 
-impl HeartsEcho {
+impl GoodMorning {
     pub fn register_modifier<M>(&mut self, modifier: M)
     where
         M: Modifier,

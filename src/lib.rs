@@ -10,14 +10,14 @@ mod template;
 pub mod modifier;
 
 #[derive(Debug, Clone, Default)]
-pub struct HeartsEcho {
+pub struct GoodMorning {
     pub templates: Vec<Template>,
     pub table: TemplateFlagsTable,
     pub modifiers: HashMap<&'static str, Arc<Box<dyn Modifier>>>,
 }
 
-impl HeartsEcho {
-    /// Creates a new instance of `HeartsEcho` with default settings and registers default modifiers.
+impl GoodMorning {
+    /// Creates a new instance of `GoodMorning` with default settings and registers default modifiers.
     pub fn new() -> Self {
         let mut this = Self::default();
 
@@ -74,26 +74,26 @@ impl HeartsEcho {
 mod test {
     use super::*;
 
-    fn setup_hearts_echo() -> HeartsEcho {
-        let mut hearts_echo = HeartsEcho::new();
-        hearts_echo.load_template("Hello, {name}!");
-        hearts_echo
+    fn setup_hearts_echo() -> GoodMorning {
+        let mut good_morning = GoodMorning::new();
+        good_morning.load_template("Hello, {name}!");
+        good_morning
     }
 
     #[test]
     fn test_execute() {
-        let hearts_echo = setup_hearts_echo();
+        let good_morning = setup_hearts_echo();
         let args = HashMap::from([("name".to_string(), "World".to_string())]);
-        println!("Running {:?}", hearts_echo);
-        let result = hearts_echo.execute(&args);
+        println!("Running {:?}", good_morning);
+        let result = good_morning.execute(&args);
         assert_eq!(result, "Hello, World!");
     }
 
     #[test]
     fn test_execute_with_required() {
-        let hearts_echo = setup_hearts_echo();
+        let good_morning = setup_hearts_echo();
         let args = HashMap::from([("name".to_string(), "Alice".to_string())]);
-        let result = hearts_echo.execute_with_required(&args, vec![]);
+        let result = good_morning.execute_with_required(&args, vec![]);
         assert_eq!(result, "Hello, Alice!");
     }
 }

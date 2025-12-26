@@ -1,12 +1,12 @@
 use std::{fs, iter::Peekable, mem::take, path::Path, str::Chars, sync::Arc};
 
 use crate::{
-    HeartsEcho,
+    GoodMorning,
     modifier::Modifier,
     template::{Template, TemplateNode},
 };
 
-impl HeartsEcho {
+impl GoodMorning {
     pub fn load_templates_from_file<P>(&mut self, path: P)
     where
         P: AsRef<Path>,
@@ -128,7 +128,7 @@ mod test {
 
     #[test]
     fn test_load_template_simple() {
-        let mut hearts_echo = HeartsEcho::new();
+        let mut hearts_echo = GoodMorning::new();
         hearts_echo.load_template("Hello, {name}!");
         assert_eq!(hearts_echo.templates.len(), 1);
         let template = &hearts_echo.templates[0];
@@ -137,7 +137,7 @@ mod test {
 
     #[test]
     fn test_load_template_with_modifier() {
-        let mut hearts_echo = HeartsEcho::new();
+        let mut hearts_echo = GoodMorning::new();
         hearts_echo.register_static_modifiers(&[&UppercaseModifier, &LowercaseModifier]);
         hearts_echo.load_template("Hello, {name:uppercase}!");
         assert_eq!(hearts_echo.templates.len(), 1);
@@ -147,7 +147,7 @@ mod test {
 
     #[test]
     fn test_load_template_with_escape() {
-        let mut hearts_echo = HeartsEcho::new();
+        let mut hearts_echo = GoodMorning::new();
         hearts_echo.load_template("Hello, \\{name}!");
         assert_eq!(hearts_echo.templates.len(), 1);
         let template = &hearts_echo.templates[0];
@@ -162,7 +162,7 @@ mod test {
 
     #[test]
     fn test_load_template_with_multiple_variables() {
-        let mut hearts_echo = HeartsEcho::new();
+        let mut hearts_echo = GoodMorning::new();
         hearts_echo.load_template("Hello, {first_name} {2name} {ThirdName}!");
         assert_eq!(hearts_echo.templates.len(), 1);
         let template = &hearts_echo.templates[0];
@@ -171,7 +171,7 @@ mod test {
 
     #[test]
     fn test_load_template_with_whitespace() {
-        let mut hearts_echo = HeartsEcho::new();
+        let mut hearts_echo = GoodMorning::new();
         hearts_echo.load_template("Hello, {   name   :   lowercase   }!");
         assert_eq!(hearts_echo.templates.len(), 1);
         let template = &hearts_echo.templates[0];
@@ -181,21 +181,21 @@ mod test {
     #[test]
     #[should_panic(expected = "Invalid variable name in template")]
     fn test_load_template_with_invalid_variable() {
-        let mut hearts_echo = HeartsEcho::new();
+        let mut hearts_echo = GoodMorning::new();
         hearts_echo.load_template("Hello, {}!");
     }
 
     #[test]
     #[should_panic(expected = "Unknown modifier: unknownmod")]
     fn test_load_template_with_unknown_modifier() {
-        let mut hearts_echo = HeartsEcho::new();
+        let mut hearts_echo = GoodMorning::new();
         hearts_echo.load_template("Hello, {name:unknownmod}!");
     }
 
     #[test]
     #[should_panic(expected = "Expected closing '}' for variable, found end of template")]
     fn test_load_template_unclosed_variable() {
-        let mut hearts_echo = HeartsEcho::new();
+        let mut hearts_echo = GoodMorning::new();
         hearts_echo.load_template("Hello, {name ");
     }
 }
