@@ -29,7 +29,9 @@ type AppState = Arc<Mutex<GoodMorning>>;
 async fn main() {
     // Initialize GoodMorning with templates
     let mut gm = GoodMorning::new();
-    gm.load_templates_from_file("assets/templates.txt");
+    if let Err(e) = gm.load_templates_from_file("assets/templates.txt") {
+        eprintln!("Failed to load templates: {}", e);
+    }
 
     let state = Arc::new(Mutex::new(gm));
 
@@ -66,7 +68,7 @@ async fn post_generate(
     let text = match payload.required {
         Some(required) => gm.execute_with_required(&payload.variables, required),
         None => gm.execute(&payload.variables),
-    };
+    }.unwrap_or_else(|e| format!("Error: {}", e));
 
     Json(GenerateResponse { text })
 }
