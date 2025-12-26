@@ -92,9 +92,14 @@ impl TemplateFlagsTable {
     }
 
     pub fn push(&mut self, flag: String) {
+        if self.flags.contains(&flag) {
+            return;
+        }
+
         if TemplateFlags::MAX >> self.flags.len() as TemplateFlags == 0 {
             panic!("Cannot add more than flags");
         }
+
         self.flags.push(flag);
     }
 
