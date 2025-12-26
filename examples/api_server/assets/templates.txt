@@ -1,0 +1,15 @@
+# Generic greeting
+Have a great day.
+
+# Weather-related templates
+On a { weather } day, you { mood } put on a { clothe }.
+The { weather: uppercase } weather makes you feel { mood }.
+
+# Greeting templates  
+Good morning { name }!
+Hello { name }, welcome to our { place }!
+{ name: uppercase } is visiting the { place }.
+
+# Simple templates
+I am { mood: lowercase } today.
+The { place } is beautiful.

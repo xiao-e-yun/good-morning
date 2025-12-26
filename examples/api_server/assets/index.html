@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hearts Echo API</title>
+    <style>
+        :root {
+            color-scheme: light;
+            --bg: #f7f7f7;
+            --card: #ffffff;
+            --border: #dcdcdc;
+            --text: #1f1f1f;
+            --muted: #666666;
+            --accent: #0f62fe;
+            --method-get: #0c9d58;
+            --method-post: #f39c12;
+            --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 24px;
+            background: var(--bg);
+            font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+            color: var(--text);
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+        }
+
+        .title {
+            margin-bottom: 16px;
+        }
+
+        .title h1 {
+            margin: 0 0 6px;
+            font-size: 26px;
+        }
+
+        .title p {
+            margin: 0;
+            color: var(--muted);
+        }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 16px 18px;
+            margin-bottom: 14px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+        }
+
+        .endpoint {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-family: var(--mono);
+            margin-bottom: 10px;
+        }
+
+        .badge {
+            padding: 4px 10px;
+            border-radius: 6px;
+            color: #fff;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+        }
+
+        .get {
+            background: var(--method-get);
+        }
+
+        .post {
+            background: var(--method-post);
+        }
+
+        .desc {
+            color: var(--muted);
+            margin: 0 0 12px;
+        }
+
+        textarea,
+        input {
+            width: 100%;
+            font-family: var(--mono);
+            font-size: 14px;
+            padding: 10px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: #fcfcfc;
+            color: var(--text);
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 110px;
+        }
+
+        label {
+            display: block;
+            margin: 8px 0 6px;
+            font-weight: 600;
+        }
+
+        button {
+            margin-top: 10px;
+            padding: 10px 14px;
+            border: 1px solid var(--border);
+            background: #0f62fe;
+            color: #fff;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        button.secondary {
+            background: #fff;
+            color: var(--text);
+        }
+
+        pre {
+            background: #0b1021;
+            color: #e6edf3;
+            padding: 12px;
+            border-radius: 8px;
+            overflow-x: auto;
+            font-family: var(--mono);
+            font-size: 13px;
+        }
+
+        .two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .muted {
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .response {
+            margin-top: 10px;
+        }
+
+        @media (max-width: 800px) {
+            .two-col {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="title">
+            <h1>Hearts Echo API</h1>
+            <p>Minimal docs & try-out, Swagger style</p>
+        </div>
+
+        <div class="card">
+            <div class="endpoint"><span class="badge post">POST</span> /</div>
+            <p class="desc">Generate text. Provide variables; optional required[] flags to force templates containing
+                those variables.</p>
+            <div class="two-col">
+                <div>
+                    <label>Payload (JSON)</label>
+                    <textarea id="payload">{
+  "required": ["name"],
+  "variables": {
+    "weather": "sunny",
+    "mood": "joyful",
+    "name": "Ada",
+    "place": "library"
+  }
+}</textarea>
+                    <div class="muted">Tip: remove "required" or set [] to allow any template.</div>
+                    <button onclick="runPost()">Send</button>
+                </div>
+                <div>
+                    <label>Response</label>
+                    <pre id="resp-post">(pending)</pre>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="endpoint"><span class="badge get">GET</span> /templates</div>
+            <p class="desc">List template strings.</p>
+            <div class="response">
+                <pre id="resp-templates">(pending)</pre>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="endpoint"><span class="badge get">GET</span> /variables</div>
+            <p class="desc">List variables the templates expect.</p>
+            <div class="response">
+                <pre id="resp-variables">(pending)</pre>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="endpoint"><span class="badge get">GET</span> /modifiers</div>
+            <p class="desc">List modifier names.</p>
+            <div class="response">
+                <pre id="resp-modifiers">(pending)</pre>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function pretty(obj) {
+            try { return JSON.stringify(obj, null, 2); } catch (_) { return String(obj); }
+        }
+
+        async function runGet(path, targetId) {
+            const el = document.getElementById(targetId);
+            el.textContent = 'loading...';
+            try {
+                const res = await fetch(path);
+                const data = await res.json();
+                el.textContent = pretty(data);
+            } catch (err) {
+                el.textContent = 'error: ' + err.message;
+            }
+        }
+
+        async function runPost() {
+            const out = document.getElementById('resp-post');
+            out.textContent = 'loading...';
+            try {
+                const raw = document.getElementById('payload').value;
+                const body = JSON.parse(raw);
+                const res = await fetch('/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body),
+                });
+                const data = await res.json();
+                out.textContent = pretty(data);
+            } catch (err) {
+                out.textContent = 'error: ' + err.message;
+            }
+        }
+
+        runGet('/modifiers', 'resp-modifiers');
+        runGet('/variables', 'resp-variables');
+        runGet('/templates', 'resp-templates');
+        runPost();
+    </script>
+</body>
+
+</html>
